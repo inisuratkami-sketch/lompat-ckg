@@ -287,9 +287,12 @@
 
             <!-- 4. Pilih Stage Balap (10 Stage) -->
             <div class="mb-4">
-                <div class="flex items-center justify-between mb-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                     <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">4. Pilih Sirkuit Balap CKG (10 Level)</label>
-                    <span id="unlocked-info" class="text-[11px] font-bold text-emerald-700">Terbuka: 1 / 10 Stage</span>
+                    <div class="flex items-center gap-2">
+                        <span id="total-stars-info" class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-300">⭐ 0 / 30 Bintang</span>
+                        <span id="unlocked-info" class="text-[11px] font-bold text-emerald-700">Terbuka: 1 / 10 Stage</span>
+                    </div>
                 </div>
                 <div id="stage-grid" class="stage-scroll grid grid-cols-2 sm:grid-cols-5 gap-2 max-h-40 sm:max-h-none overflow-y-auto p-0.5">
                     <!-- Diisi lewat JS -->
@@ -306,9 +309,15 @@
     <!-- MODAL HASIL BALAPAN -->
     <div id="result-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
         <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center">
-            <div id="result-icon" class="text-6xl mb-2">🏆</div>
+            <div id="result-icon" class="text-6xl mb-1">🏆</div>
             <h2 id="result-title" class="text-3xl font-extrabold text-slate-800 mb-1">JUARA 1!</h2>
-            <p id="result-subtitle" class="text-sm text-slate-600 font-medium mb-4">Hebat! Anda finis pertama di Sirkuit Puskesmas Telagasari.</p>
+            <p id="result-subtitle" class="text-sm text-slate-600 font-medium mb-3">Hebat! Anda finis pertama di Sirkuit Puskesmas Telagasari.</p>
+
+            <!-- Bintang Bendera CKG -->
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl py-2.5 px-4 mb-3">
+                <div id="result-stars" class="text-3xl tracking-widest mb-0.5">⭐⭐⭐</div>
+                <div id="result-stars-label" class="text-xs font-bold text-amber-800">3 Bintang • Koleksi Bendera CKG Sempurna!</div>
+            </div>
 
             <div class="bg-slate-100 rounded-2xl p-4 mb-5 grid grid-cols-3 gap-2 border border-slate-200">
                 <div>
@@ -450,6 +459,12 @@
         let selectedStage = 0;
         let currentStageIndex = 0;
         let unlockedStage = Math.min(STAGES.length - 1, Math.max(0, parseInt(localStorage.getItem('ckg_unlocked_stage') || '0', 10) || 0));
+        let stageStars = {};
+        try {
+            stageStars = JSON.parse(localStorage.getItem('ckg_stage_stars') || '{}') || {};
+        } catch (e) {
+            stageStars = {};
+        }
         let graphicsQuality = localStorage.getItem('ckg_gfx') || 'medium';
 
         // ==========================================
@@ -1146,15 +1161,36 @@
             }
         }
 
+        function getStarDisplay(stars) {
+            return '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+        }
+
+        function computeFlagStars(collected, total) {
+            if (total <= 0) return 0;
+            const ratio = collected / total;
+            if (ratio >= 0.8) return 3;
+            if (ratio >= 0.5) return 2;
+            if (ratio >= 0.25) return 1;
+            return 0;
+        }
+
         function renderStageButtons() {
             const grid = document.getElementById('stage-grid');
             grid.innerHTML = '';
             const info = document.getElementById('unlocked-info');
             if (info) info.textContent = `Terbuka: ${unlockedStage + 1} / ${STAGES.length} Stage`;
 
+            let totalStars = 0;
+            STAGES.forEach((_, idx) => {
+                totalStars += (stageStars[idx] || 0);
+            });
+            const totalInfo = document.getElementById('total-stars-info');
+            if (totalInfo) totalInfo.textContent = `⭐ ${totalStars} / ${STAGES.length * 3} Bintang`;
+
             STAGES.forEach((st, idx) => {
                 const isLocked = idx > unlockedStage;
                 const active = selectedStage === idx;
+                const earned = stageStars[idx] || 0;
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.disabled = isLocked;
@@ -1174,7 +1210,8 @@
                 }`;
                 btn.innerHTML = `
                     <div class="font-game font-bold text-xs sm:text-sm">${isLocked ? '🔒 ' : ''}${st.shortName}</div>
-                    <div class="text-[10px] leading-tight mt-0.5 ${isLocked ? 'text-slate-400' : active ? 'text-emerald-100' : 'text-slate-500'}">${isLocked ? 'Min. Juara 2' : st.desc}</div>
+                    <div class="text-[11px] leading-tight mt-0.5 tracking-wider">${isLocked ? '<span class="text-[10px] text-slate-400 tracking-normal">Min. Juara 2</span>' : getStarDisplay(earned)}</div>
+                    ${!isLocked ? `<div class="text-[9px] leading-tight mt-0.5 ${active ? 'text-emerald-100' : 'text-slate-500'}">${st.desc}</div>` : ''}
                 `;
                 grid.appendChild(btn);
             });
@@ -1277,8 +1314,24 @@
             const nextBtn = document.getElementById('btn-next-stage');
 
             document.getElementById('result-rank').textContent = `#${rank}`;
-            document.getElementById('result-flags').textContent = collectedFlags;
+            document.getElementById('result-flags').textContent = `${collectedFlags}/${flags.length}`;
             document.getElementById('result-time').textContent = formatTime(elapsedTime);
+
+            const earnedStars = computeFlagStars(collectedFlags, flags.length);
+            document.getElementById('result-stars').textContent = getStarDisplay(earnedStars);
+            const starLabels = [
+                '0 Bintang • Bendera CKG masih terlalu sedikit!',
+                '1 Bintang • Lumayan, kumpulkan lebih banyak bendera!',
+                '2 Bintang • Bagus! Koleksi Bendera CKG mantap!',
+                '3 Bintang • Sempurna! Koleksi Bendera CKG maksimal!'
+            ];
+            document.getElementById('result-stars-label').textContent = starLabels[earnedStars];
+
+            const prevBest = stageStars[currentStageIndex] || 0;
+            if (earnedStars > prevBest) {
+                stageStars[currentStageIndex] = earnedStars;
+                localStorage.setItem('ckg_stage_stars', JSON.stringify(stageStars));
+            }
 
             const passed = rank <= 2; // Minimal Juara 2 untuk membuka stage berikutnya
             if (passed && currentStageIndex + 1 > unlockedStage && currentStageIndex + 1 < STAGES.length) {
@@ -1481,7 +1534,7 @@
             document.getElementById('hud-timer').textContent = formatTime(elapsedTime);
             document.getElementById('hud-progress').textContent = `${progressPct}%`;
             document.getElementById('hud-speed').textContent = Math.max(0, Math.round(playerState.speed * 2.4));
-            document.getElementById('hud-flags').textContent = collectedFlags;
+            document.getElementById('hud-flags').textContent = `${collectedFlags}/${flags.length}`;
             document.getElementById('hud-nitro-pct').textContent = `${Math.round(playerState.nitro)}%`;
             document.getElementById('hud-nitro-bar').style.width = `${playerState.nitro}%`;
 
