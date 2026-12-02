@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lompat CKG - Lomba CKG Puskesmas Telagasari</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #38bdf8;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        h1, h2, h3, .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(14px);
+            border: 3px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
+        }
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+        }
+        .btn-3d:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(6px);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: transform 0.08s, background 0.08s;
+        }
+        .touch-btn:active, .touch-btn.active {
+            background: rgba(16, 185, 129, 0.88);
+            color: white;
+            transform: scale(0.93);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+        /* Custom scrollbar for stage list on small screens */
+        .stage-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .stage-scroll::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.45);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas Utama 3D -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Watermark Pembuat Permanen di Pojok Layar -->
+    <div class="fixed bottom-2 right-3 z-40 pointer-events-none">
+        <div class="bg-slate-900/75 text-white text-[11px] sm:text-xs font-semibold px-3 py-1 rounded-full border border-white/25 shadow-lg backdrop-blur-sm">
+            Dibuat oleh: <span class="text-amber-300 font-bold">Nurdin.AMd.Kep.,SKM</span>
+        </div>
+    </div>
+
+    <!-- HUD Saat Bermain -->
+    <div id="hud-overlay" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <!-- Baris Atas HUD -->
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <!-- Info Stage & Kesulitan -->
+            <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+                <div class="bg-gradient-to-br from-emerald-500 to-teal-600 text-white w-10 h-10 rounded-xl flex items-center justify-center font-game font-bold text-lg shadow">
+                    <span id="hud-stage-num">1</span>
+                </div>
+                <div>
+                    <div id="hud-stage-name" class="font-game font-bold text-slate-800 text-sm sm:text-base leading-tight">Halaman Puskesmas Telagasari</div>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        <span id="hud-diff-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">NORMAL</span>
+                        <span class="text-xs font-bold text-slate-600">⏱️ <span id="hud-timer">00:00</span></span>
+                        <span class="text-[11px] font-bold text-teal-700 hidden sm:inline">• Level <span id="hud-stage-progress">1/10</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Skor Bendera CKG, Nyawa & Kontrol Atas -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <!-- Bendera CKG -->
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2">
+                    <span class="text-xl">🚩</span>
+                    <div>
+                        <div class="text-[10px] font-bold uppercase text-slate-500 leading-none">Bendera CKG</div>
+                        <div class="font-game font-bold text-base sm:text-lg text-emerald-700 leading-tight">
+                            <span id="hud-flags">0</span> / <span id="hud-total-flags">5</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nyawa -->
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-1.5">
+                    <span id="hud-hearts" class="text-base sm:text-lg tracking-tighter">❤️❤️❤️</span>
+                </div>
+
+                <!-- Tombol Suara & Menu -->
+                <button id="btn-mute" onclick="toggleMute()" class="glass-panel w-11 h-11 rounded-2xl flex items-center justify-center text-lg hover:bg-white active:scale-95 transition" title="Suara">
+                    🔊
+                </button>
+                <button onclick="returnToMenu()" class="glass-panel px-3 h-11 rounded-2xl font-bold text-xs sm:text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-600 active:scale-95 transition">
+                    Menu
+                </button>
+            </div>
+        </div>
+
+        <!-- Notifikasi Checkpoint / Info Singkat -->
+        <div id="toast-msg" class="opacity-0 transition-opacity duration-300 self-center bg-amber-400 text-slate-900 font-game font-bold px-5 py-2 rounded-full shadow-xl border-2 border-white text-sm sm:text-base">
+            🚩 Checkpoint Tercapai!
+        </div>
+
+        <!-- Kontrol Sentuh (Mobile / Tablet / Klik Layar) -->
+        <div class="flex items-end justify-between pb-6 sm:pb-4">
+            <!-- D-Pad Kiri -->
+            <div class="grid grid-cols-3 gap-1.5 w-36 h-36 sm:w-40 sm:h-40 pointer-events-auto opacity-90">
+                <div></div>
+                <button id="touch-up" class="touch-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-slate-800">▲</button>
+                <div></div>
+                <button id="touch-left" class="touch-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-slate-800">◀</button>
+                <div class="rounded-2xl bg-white/30 flex items-center justify-center text-xs font-bold text-slate-700">GERAK</div>
+                <button id="touch-right" class="touch-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-slate-800">▶</button>
+                <div></div>
+                <button id="touch-down" class="touch-btn rounded-2xl flex items-center justify-center text-2xl font-bold text-slate-800">▼</button>
+                <div></div>
+            </div>
+
+            <!-- Petunjuk Keyboard Desktop -->
+            <div class="hidden md:flex glass-panel rounded-2xl px-4 py-2 text-xs font-bold text-slate-600 items-center gap-3">
+                <span><kbd class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-800">W A S D</kbd> / <kbd class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-800">Panah</kbd> Gerak</span>
+                <span>•</span>
+                <span><kbd class="bg-slate-200 px-2 py-0.5 rounded text-slate-800">SPASI</kbd> Lompat</span>
+            </div>
+
+            <!-- Tombol Lompat Kanan -->
+            <div class="pointer-events-auto">
+                <button id="touch-jump" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-b from-amber-400 to-orange-500 text-white font-game font-bold text-lg sm:text-xl border-4 border-white shadow-xl active:scale-90 transition flex flex-col items-center justify-center">
+                    <span>LOMPAT</span>
+                    <span class="text-xs font-sans font-semibold opacity-90">SPASI</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MENU UTAMA -->
+    <div id="menu-screen" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-slate-900/35 backdrop-blur-[2px] overflow-y-auto">
+        <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-7 my-auto relative">
+            <!-- Header Judul -->
+            <div class="text-center mb-4">
+                <div class="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs sm:text-sm font-bold px-4 py-1 rounded-full shadow mb-2">
+                    <span>🏥</span>
+                    <span>LOMBA CKG PUSKESMAS TELAGASARI • EDISI 10 LEVEL</span>
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-extrabold text-slate-800 tracking-tight animate-float">
+                    LOMPAT <span class="text-emerald-600">CKG</span>
+                </h1>
+                <p class="text-xs sm:text-sm font-bold text-amber-800 bg-amber-100 border border-amber-300 inline-block px-3.5 py-1 rounded-full mt-1.5">
+                    👨‍⚕️ Dibuat oleh: Nurdin.AMd.Kep.,SKM
+                </p>
+            </div>
+
+            <!-- 1. Pilih Karakter PNS -->
+            <div class="mb-3.5">
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">1. Pilih Karakter Seragam Coklat PNS</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" id="char-male" onclick="selectCharacter('male')" class="char-card p-3 rounded-2xl border-3 border-emerald-600 bg-emerald-50/90 text-left flex items-center gap-3 transition shadow-sm">
+                        <div class="w-12 h-12 rounded-xl bg-amber-700 text-white flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                            👨🏽‍💼
+                        </div>
+                        <div>
+                            <div class="font-game font-bold text-slate-800 text-sm sm:text-base">Pegawai Pria</div>
+                            <div class="text-[11px] text-slate-600 leading-tight">Seragam Coklat PNS, Peci & Pin Korpri</div>
+                        </div>
+                    </button>
+
+                    <button type="button" id="char-female" onclick="selectCharacter('female')" class="char-card p-3 rounded-2xl border-2 border-slate-200 bg-white/80 text-left flex items-center gap-3 transition hover:border-emerald-400">
+                        <div class="w-12 h-12 rounded-xl bg-amber-600 text-white flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                            🧕🏽
+                        </div>
+                        <div>
+                            <div class="font-game font-bold text-slate-800 text-sm sm:text-base">Pegawai Wanita</div>
+                            <div class="text-[11px] text-slate-600 leading-tight">Seragam Coklat PNS & Kerudung</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Pilih Tingkat Kesulitan -->
+            <div class="mb-3.5">
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">2. Tingkat Kesulitan</label>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" id="diff-easy" onclick="selectDifficulty('easy')" class="diff-btn py-2 px-3 rounded-xl border-2 border-slate-200 bg-white font-game font-bold text-sm text-slate-700 transition">
+                        🌱 EASY
+                        <span class="block font-sans text-[10px] font-semibold text-slate-500">5 Nyawa • Santai</span>
+                    </button>
+                    <button type="button" id="diff-normal" onclick="selectDifficulty('normal')" class="diff-btn py-2 px-3 rounded-xl border-3 border-emerald-600 bg-emerald-50 font-game font-bold text-sm text-emerald-800 transition">
+                        ⚡ NORMAL
+                        <span class="block font-sans text-[10px] font-semibold text-emerald-700">3 Nyawa • Standar</span>
+                    </button>
+                    <button type="button" id="diff-hard" onclick="selectDifficulty('hard')" class="diff-btn py-2 px-3 rounded-xl border-2 border-slate-200 bg-white font-game font-bold text-sm text-slate-700 transition">
+                        🔥 HARD
+                        <span class="block font-sans text-[10px] font-semibold text-slate-500">2 Nyawa • Cepat</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Pilih Stage Lomba (10 Stage) -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">3. Pilih Stage Lomba (10 Level Tantangan)</label>
+                    <span class="text-[11px] font-bold text-emerald-700" id="unlocked-info">10 Stage Tersedia</span>
+                </div>
+                <div id="stage-grid" class="stage-scroll grid grid-cols-2 sm:grid-cols-5 gap-2 max-h-48 sm:max-h-none overflow-y-auto p-0.5">
+                    <!-- Diisi lewat JS -->
+                </div>
+            </div>
+
+            <!-- Tombol Mulai -->
+            <button onclick="startGame(selectedStage)" class="btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-game font-bold text-xl tracking-wide flex items-center justify-center gap-2">
+                <span>🚀 MULAI LOMBA CKG!</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL HASIL STAGE (MENANG / KALAH / TAMAT) -->
+    <div id="result-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center">
+            <div id="result-icon" class="text-6xl mb-2">🏆</div>
+            <h2 id="result-title" class="text-3xl font-extrabold text-slate-800 mb-1">STAGE SELESAI!</h2>
+            <p id="result-subtitle" class="text-sm text-slate-600 font-medium mb-4">Hebat! Anda berhasil mencapai garis Finish Puskesmas Telagasari.</p>
+
+            <div class="bg-slate-100 rounded-2xl p-4 mb-5 grid grid-cols-2 gap-3 border border-slate-200">
+                <div>
+                    <div class="text-xs font-bold text-slate-500 uppercase">Bendera CKG</div>
+                    <div id="result-flags" class="font-game font-bold text-2xl text-emerald-600">5 / 5</div>
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-slate-500 uppercase">Waktu Tempuh</div>
+                    <div id="result-time" class="font-game font-bold text-2xl text-amber-600">00:32</div>
+                </div>
+            </div>
+
+            <div class="text-xs font-bold text-slate-500 mb-4">
+                Lomba CKG Puskesmas Telagasari • Oleh: <span class="text-slate-800">Nurdin.AMd.Kep.,SKM</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button onclick="returnToMenu()" class="btn-3d flex-1 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-game font-bold text-base">
+                    🏠 Menu Utama
+                </button>
+                <button id="btn-retry" onclick="startGame(currentStageIndex)" class="btn-3d flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-game font-bold text-base">
+                    🔄 Ulangi
+                </button>
+                <button id="btn-next-stage" onclick="nextStage()" class="btn-3d flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-game font-bold text-base">
+                    Lanjut ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. SISTEM AUDIO WEB AUDIO API (CERIA & RINGAN)
+        // ==========================================
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'jump') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.17);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            } else if (type === 'bounce') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(860, now + 0.24);
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+                osc.start(now);
+                osc.stop(now + 0.27);
+            } else if (type === 'flag') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.08);
+                osc.frequency.setValueAtTime(783.99, now + 0.16);
+                osc.frequency.setValueAtTime(1046.5, now + 0.24);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === 'checkpoint') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(660, now + 0.12);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.32);
+            } else if (type === 'fall') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.exponentialRampToValueAtTime(85, now + 0.35);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.36);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            } else if (type === 'win') {
+                const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    const t = now + idx * 0.12;
+                    o.frequency.setValueAtTime(freq, t);
+                    g.gain.setValueAtTime(0.2, t);
+                    g.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
+                    o.start(t);
+                    o.stop(t + 0.26);
+                });
+            }
+        }
+
+        // ==========================================
+        // 2. DATA 10 STAGE & KONFIGURASI LOMBA CKG
+        // ==========================================
+        const STAGES = [
+            {
+                id: 0,
+                name: "Halaman Puskesmas Telagasari",
+                shortName: "Stage 1",
+                desc: "Pagi cerah, lintasan lebar",
+                zenith: 0x0284c7, horizon: 0xbae6fd, fogColor: 0xbae6fd, sunColor: 0xfef08a, isNight: false
+            },
+            {
+                id: 1,
+                name: "Pos Pendaftaran & Tensi",
+                shortName: "Stage 2",
+                desc: "Platform geser & P3K",
+                zenith: 0x0369a1, horizon: 0x93c5fd, fogColor: 0xbfdbfe, sunColor: 0xfde047, isNight: false
+            },
+            {
+                id: 2,
+                name: "Jalur Laboratorium CKG",
+                shortName: "Stage 3",
+                desc: "Naik-turun & palang putar",
+                zenith: 0x0ea5e9, horizon: 0xe0f2fe, fogColor: 0xe0f2fe, sunColor: 0xfef9c3, isNight: false
+            },
+            {
+                id: 3,
+                name: "Taman Gizi Seimbang",
+                shortName: "Stage 4",
+                desc: "Trampolin lompat tinggi!",
+                zenith: 0x059669, horizon: 0xa7f3d0, fogColor: 0xd1fae5, sunColor: 0xfde047, isNight: false
+            },
+            {
+                id: 4,
+                name: "Lorong Imunisasi Sehat",
+                shortName: "Stage 5",
+                desc: "Palang ganda & geser cepat",
+                zenith: 0x7c3aed, horizon: 0xfdba74, fogColor: 0xfed7aa, sunColor: 0xfb923c, isNight: false
+            },
+            {
+                id: 5,
+                name: "Jembatan Posyandu",
+                shortName: "Stage 6",
+                desc: "Jalur sempit & zigzag",
+                zenith: 0xea580c, horizon: 0xfecdd3, fogColor: 0xfde68a, sunColor: 0xf97316, isNight: false
+            },
+            {
+                id: 6,
+                name: "Tanjakan Kebugaran Jasmani",
+                shortName: "Stage 7",
+                desc: "Trampolin & tangga tinggi",
+                zenith: 0x4338ca, horizon: 0xf0abfc, fogColor: 0xe9d5ff, sunColor: 0xfbbf24, isNight: false
+            },
+            {
+                id: 7,
+                name: "Medan Evakuasi Medis",
+                shortName: "Stage 8",
+                desc: "Senja gelap, palang ganda",
+                zenith: 0x0f172a, horizon: 0x312e81, fogColor: 0x1e1b4b, sunColor: 0xe2e8f0, isNight: true
+            },
+            {
+                id: 8,
+                name: "Arena Lomba Kabupaten",
+                shortName: "Stage 9",
+                desc: "Malam neon, kecepatan tinggi",
+                zenith: 0x090d16, horizon: 0x064e3b, fogColor: 0x064e3b, sunColor: 0xfef08a, isNight: true
+            },
+            {
+                id: 9,
+                name: "Grand Final Juara CKG",
+                shortName: "Stage 10",
+                desc: "Puncak epik Telagasari!",
+                zenith: 0x1e1b4b, horizon: 0xf59e0b, fogColor: 0x4c1d95, sunColor: 0xfacc15, isNight: true
+            }
+        ];
+
+        const DIFFICULTY_SETTINGS = {
+            easy:   { label: 'EASY',   lives: 5, speedMult: 0.72, gapMult: 0.85, badgeClass: 'bg-emerald-100 text-emerald-800' },
+            normal: { label: 'NORMAL', lives: 3, speedMult: 1.0,  gapMult: 1.0,  badgeClass: 'bg-amber-100 text-amber-800' },
+            hard:   { label: 'HARD',   lives: 2, speedMult: 1.32, gapMult: 1.12, badgeClass: 'bg-rose-100 text-rose-800' }
+        };
+
+        let selectedCharacter = 'male';
+        let selectedDifficulty = 'normal';
+        let selectedStage = 0;
+        let currentStageIndex = 0;
+
+        // ==========================================
+        // 3. SETUP THREE.JS, TONE MAPPING & SKY DOME
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0xbae6fd, 0.0085);
+
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 320);
+        camera.position.set(0, 6, 11);
+
+        // Sky Dome Shader untuk gradien langit yang halus & cerah
+        const skyUniforms = {
+            topColor:    { value: new THREE.Color(0x0284c7) },
+            bottomColor: { value: new THREE.Color(0xbae6fd) },
+            offset:      { value: 18 },
+            exponent:    { value: 0.65 }
+        };
+        const skyGeo = new THREE.SphereGeometry(220, 32, 20);
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: skyUniforms,
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPosition.xyz;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 topColor;
+                uniform vec3 bottomColor;
+                uniform float offset;
+                uniform float exponent;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
+                    gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+                }
+            `,
+            side: THREE.BackSide,
+            depthWrite: false
+        });
+        const skyDome = new THREE.Mesh(skyGeo, skyMat);
+        scene.add(skyDome);
+
+        // Matahari / Bulan & Halo di Langit
+        const celestialGroup = new THREE.Group();
+        const sunMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(7, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        const sunHalo = new THREE.Mesh(
+            new THREE.SphereGeometry(10.5, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.28 })
+        );
+        celestialGroup.add(sunMesh, sunHalo);
+        celestialGroup.position.set(45, 52, -110);
+        scene.add(celestialGroup);
+
+        // Pencahayaan Dinamis (Mengikuti Pemain untuk Bayangan Tajam)
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x34d399, 0.85);
+        hemiLight.position.set(0, 50, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+        dirLight.position.set(22, 42, 25);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 140;
+        dirLight.shadow.bias = -0.0005;
+        const d = 38;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+        scene.add(dirLight.target);
+
+        // ==========================================
+        // 4. TEKSTUR PROSEDURAL HD (LINTASAN, SPANDUK, BENDERA)
+        // ==========================================
+        function createTrackTexture(baseHex, stripeHex, accentHex) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Pola ubin halus
+            ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+            ctx.lineWidth = 3;
+            for (let i = 0; i <= 256; i += 64) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+            }
+
+            // Garis lintasan lari di pinggir kiri-kanan
+            ctx.fillStyle = stripeHex;
+            ctx.fillRect(10, 0, 14, 256);
+            ctx.fillRect(232, 0, 14, 256);
+
+            // Garis putus-putus tengah
+            ctx.fillStyle = accentHex;
+            ctx.fillRect(123, 24, 10, 80);
+            ctx.fillRect(123, 152, 10, 80);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.encoding = THREE.sRGBEncoding;
+            return tex;
+        }
+
+        function createBouncyTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.arc(128, 128, 86, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(128, 128, 52, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#b45309';
+            ctx.font = '900 44px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('▲', 128, 128);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            return tex;
+        }
+
+        function createBannerTexture(text, subtext, bgColor = '#059669', textColor = '#ffffff') {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 512, 128);
+            grad.addColorStop(0, bgColor);
+            grad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, c.width, c.height);
+
+            // Border putih
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(6, 6, c.width - 12, c.height - 12);
+
+            // Simbol Palang Kesehatan
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(28, 48, 36, 14);
+            ctx.fillRect(39, 37, 14, 36);
+
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 30px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, c.width / 2 + 16, 58);
+
+            if (subtext) {
+                ctx.fillStyle = '#fde047';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.fillText(subtext, c.width / 2 + 16, 94);
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            return tex;
+        }
+
+        function createFlagTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 160;
+            const ctx = c.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 256, 160);
+            grad.addColorStop(0, '#059669');
+            grad.addColorStop(1, '#10b981');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 160);
+
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(0, 122, 256, 38);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 62px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('CKG', 128, 82);
+
+            ctx.fillStyle = '#064e3b';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('TELAGASARI', 128, 147);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            return tex;
+        }
+
+        const flagTexture = createFlagTexture();
+        const startBannerTex = createBannerTexture('START LOMBA CKG', 'PUSKESMAS TELAGASARI', '#047857');
+        const finishBannerTex = createBannerTexture('FINISH LOMBA CKG', 'PUSKESMAS TELAGASARI', '#dc2626');
+        const normalTrackTex = createTrackTexture('#f8fafc', '#10b981', 'rgba(16,185,129,0.28)');
+        const movingTrackTex = createTrackTexture('#e0f2fe', '#0284c7', 'rgba(2,132,199,0.35)');
+        const bouncyTrackTex = createBouncyTexture();
+        const finishTrackTex = createTrackTexture('#fef08a', '#dc2626', 'rgba(220,38,38,0.35)');
+
+        // ==========================================
+        // 5. MODEL KARAKTER 3D PNS YANG LEBIH HALUS & EKSPRESIF
+        // ==========================================
+        let playerGroup = new THREE.Group();
+        let playerParts = {};
+        scene.add(playerGroup);
+
+        // Bayangan kontak di bawah kaki pemain
+        const shadowMat = new THREE.MeshBasicMaterial({
+            color: 0x0f172a,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
+        });
+        const playerShadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), shadowMat);
+        playerShadow.rotation.x = -Math.PI / 2;
+        scene.add(playerShadow);
+
+        function buildCharacter(gender) {
+            while (playerGroup.children.length > 0) {
+                playerGroup.remove(playerGroup.children[0]);
+            }
+
+            const bodyMeshGroup = new THREE.Group();
+            playerGroup.add(bodyMeshGroup);
+
+            const khakiShirtMat = new THREE.MeshStandardMaterial({ color: 0xa87e53, roughness: 0.55 });
+            const khakiPantsMat = new THREE.MeshStandardMaterial({ color: 0x855e36, roughness: 0.65 });
+            const hijabMat      = new THREE.MeshStandardMaterial({ color: 0xcbb08e, roughness: 0.5 });
+            const skinMat       = new THREE.MeshStandardMaterial({ color: 0xf4c78d, roughness: 0.45 });
+            const blackMat      = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35 });
+            const whiteMat      = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+            const blushMat      = new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.6 });
+            const korpriPinMat  = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.25 });
+
+            // Badan (lebih proporsional & sedikit membulat di bahu)
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.02, 0.46), khakiShirtMat);
+            torso.position.y = 1.35;
+            torso.castShadow = true;
+            bodyMeshGroup.add(torso);
+
+            const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.9, 12), khakiShirtMat);
+            shoulders.rotation.z = Math.PI / 2;
+            shoulders.position.y = 1.76;
+            shoulders.castShadow = true;
+            bodyMeshGroup.add(shoulders);
+
+            // Placket kancing & kerah putih dalam
+            const placket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.04), khakiPantsMat);
+            placket.position.set(0, 1.35, 0.24);
+            bodyMeshGroup.add(placket);
+
+            // Papan Nama & Pin Korpri
+            const nameTag = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.03), blackMat);
+            nameTag.position.set(-0.22, 1.56, 0.24);
+            bodyMeshGroup.add(nameTag);
+
+            const korpriPin = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 14), korpriPinMat);
+            korpriPin.rotation.x = Math.PI / 2;
+            korpriPin.position.set(0.22, 1.56, 0.24);
+            bodyMeshGroup.add(korpriPin);
+
+            if (gender === 'male') {
+                const belt = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.12, 0.5), blackMat);
+                belt.position.y = 0.85;
+                const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.04), korpriPinMat);
+                buckle.position.set(0, 0.85, 0.25);
+                bodyMeshGroup.add(belt, buckle);
+            } else {
+                const tunicBottom = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.44, 0.52), khakiShirtMat);
+                tunicBottom.position.y = 0.72;
+                tunicBottom.castShadow = true;
+                bodyMeshGroup.add(tunicBottom);
+            }
+
+            // Kepala membulat manis
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 2.24;
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.66, 0.66), skinMat);
+            head.castShadow = true;
+            headGroup.add(head);
+
+            // Mata ekspresif (putih + pupil)
+            function createEye(xPos, zPos) {
+                const eyeGrp = new THREE.Group();
+                eyeGrp.position.set(xPos, 0.04, zPos);
+                const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), whiteMat);
+                sclera.scale.set(1, 1.15, 0.5);
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), blackMat);
+                pupil.position.z = 0.025;
+                eyeGrp.add(sclera, pupil);
+                return eyeGrp;
+            }
+
+            const eyeZ = gender === 'male' ? 0.32 : 0.36;
+            const leftEye = createEye(-0.15, eyeZ);
+            const rightEye = createEye(0.15, eyeZ);
+            headGroup.add(leftEye, rightEye);
+
+            // Pipi merona
+            const cheekL = new THREE.Mesh(new THREE.CircleGeometry(0.06, 10), blushMat);
+            cheekL.position.set(-0.21, -0.07, eyeZ + 0.015);
+            const cheekR = new THREE.Mesh(new THREE.CircleGeometry(0.06, 10), blushMat);
+            cheekR.position.set(0.21, -0.07, eyeZ + 0.015);
+            headGroup.add(cheekL, cheekR);
+
+            // Senyum
+            const smile = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 12, Math.PI), blackMat);
+            smile.rotation.z = Math.PI;
+            smile.position.set(0, -0.09, eyeZ + 0.01);
+            headGroup.add(smile);
+
+            if (gender === 'male') {
+                const hair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), blackMat);
+                hair.position.y = 0.28;
+                headGroup.add(hair);
+
+                const peci = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.26, 0.72), blackMat);
+                peci.position.set(0, 0.42, 0);
+                peci.castShadow = true;
+                headGroup.add(peci);
+            } else {
+                const hijabTop = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.76, 0.76), hijabMat);
+                hijabTop.position.set(0, 0.02, -0.04);
+                hijabTop.castShadow = true;
+                headGroup.add(hijabTop);
+
+                const faceFront = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.54, 0.12), skinMat);
+                faceFront.position.set(0, -0.02, 0.3);
+                headGroup.add(faceFront);
+
+                const hijabDrape = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.88, 4), hijabMat);
+                hijabDrape.rotation.y = Math.PI / 4;
+                hijabDrape.position.set(0, -0.52, 0.02);
+                hijabDrape.castShadow = true;
+                headGroup.add(hijabDrape);
+            }
+            bodyMeshGroup.add(headGroup);
+
+            // Lengan
+            function createArm(xPos) {
+                const pivot = new THREE.Group();
+                pivot.position.set(xPos, 1.76, 0);
+                const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.7, 10), khakiShirtMat);
+                sleeve.position.y = -0.34;
+                sleeve.castShadow = true;
+                const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinMat);
+                hand.position.y = -0.74;
+                pivot.add(sleeve, hand);
+                bodyMeshGroup.add(pivot);
+                return pivot;
+            }
+            const leftArm = createArm(-0.56);
+            const rightArm = createArm(0.56);
+
+            // Kaki
+            function createLeg(xPos) {
+                const pivot = new THREE.Group();
+                pivot.position.set(xPos, 0.82, 0);
+                const pant = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.66, 10), khakiPantsMat);
+                pant.position.y = -0.33;
+                pant.castShadow = true;
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.46), blackMat);
+                shoe.position.set(0, -0.72, 0.06);
+                shoe.castShadow = true;
+                pivot.add(pant, shoe);
+                bodyMeshGroup.add(pivot);
+                return pivot;
+            }
+            const leftLeg = createLeg(-0.22);
+            const rightLeg = createLeg(0.22);
+
+            playerParts = { bodyMeshGroup, headGroup, leftArm, rightArm, leftLeg, rightLeg };
+        }
+
+        // ==========================================
+        // 6. LEVEL BUILDER, DEKORASI PUSKESMAS & 10 STAGE
+        // ==========================================
+        let worldObjects = [];
+        let animatedClouds = [];
+        let platforms = [];
+        let obstacles = [];
+        let flags = [];
+        let checkpoints = [];
+        let particles = [];
+        let finishZone = null;
+
+        function clearWorld() {
+            worldObjects.forEach(obj => scene.remove(obj));
+            worldObjects = [];
+            animatedClouds = [];
+            platforms = [];
+            obstacles = [];
+            flags = [];
+            checkpoints = [];
+            particles.forEach(p => scene.remove(p.mesh));
+            particles = [];
+            finishZone = null;
+        }
+
+        function addPuskesmasBuilding(x, y, z) {
+            const bld = new THREE.Group();
+            bld.position.set(x, y, z);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.5 });
+            const winMat  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.2 });
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.3 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 5.5), wallMat);
+            body.position.y = 2.1;
+            body.castShadow = true;
+            body.receiveShadow = true;
+
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(5.5, 2.2, 4), roofMat);
+            roof.rotation.y = Math.PI / 4;
+            roof.position.y = 5.3;
+            roof.castShadow = true;
+
+            // Jendela
+            for (let wx = -2; wx <= 2; wx += 2) {
+                const win = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.1), winMat);
+                win.position.set(wx, 2.3, 2.76);
+                bld.add(win);
+            }
+
+            // Palang Merah di depan atap
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.36, 0.2), crossMat);
+            c1.position.set(0, 4.6, 2.8);
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.2, 0.2), crossMat);
+            c2.position.set(0, 4.6, 2.8);
+
+            bld.add(body, roof, c1, c2);
+            scene.add(bld);
+            worldObjects.push(bld);
+        }
+
+        function addDecorations(maxZ, isNight) {
+            // Dataran hijau / lembah jauh di bawah lintasan agar dunia terasa utuh
+            const groundGeo = new THREE.PlaneGeometry(360, Math.abs(maxZ) + 180);
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: isNight ? 0x064e3b : 0x4ade80,
+                roughness: 0.95
+            });
+            const groundPlane = new THREE.Mesh(groundGeo, groundMat);
+            groundPlane.rotation.x = -Math.PI / 2;
+            groundPlane.position.set(0, -14, maxZ / 2);
+            scene.add(groundPlane);
+            worldObjects.push(groundPlane);
+
+            // Awan lembut bergerak di langit
+            const cloudMat = new THREE.MeshStandardMaterial({
+                color: isNight ? 0x475569 : 0xffffff,
+                roughness: 0.9,
+                transparent: true,
+                opacity: isNight ? 0.65 : 0.92
+            });
+            for (let i = 0; i < 24; i++) {
+                const cloud = new THREE.Group();
+                const parts = 3 + Math.floor(Math.random() * 3);
+                for (let j = 0; j < parts; j++) {
+                    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 + Math.random() * 1.5, 1), cloudMat);
+                    puff.position.set((j - 1) * 1.9, Math.random() * 0.6, (Math.random() - 0.5) * 1.3);
+                    cloud.add(puff);
+                }
+                const baseX = (Math.random() - 0.5) * 110;
+                cloud.position.set(baseX, 15 + Math.random() * 12, 12 - Math.random() * (Math.abs(maxZ) + 55));
+                scene.add(cloud);
+                worldObjects.push(cloud);
+                animatedClouds.push({ mesh: cloud, speed: 0.6 + Math.random() * 0.9 });
+            }
+
+            // Gedung Mini Puskesmas di sisi Start & Finish
+            addPuskesmasBuilding(-12, -2, 0);
+            addPuskesmasBuilding(12.5, -1, maxZ);
+
+            // Perbukitan & Pepohonan Multi-Tier di samping lintasan
+            const hillMat = new THREE.MeshStandardMaterial({ color: isNight ? 0x065f46 : 0x22c55e, roughness: 0.88 });
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+            const leafMat1 = new THREE.MeshStandardMaterial({ color: isNight ? 0x047857 : 0x16a34a, roughness: 0.7 });
+            const leafMat2 = new THREE.MeshStandardMaterial({ color: isNight ? 0x10b981 : 0x4ade80, roughness: 0.65 });
+
+            for (let z = 12; z > maxZ - 30; z -= 16) {
+                [-1, 1].forEach(side => {
+                    const xBase = side * (17 + Math.random() * 14);
+                    const hill = new THREE.Mesh(new THREE.ConeGeometry(9 + Math.random() * 6, 12 + Math.random() * 8, 8), hillMat);
+                    hill.position.set(xBase, -10, z);
+                    scene.add(hill);
+                    worldObjects.push(hill);
+
+                    // Pohon 2-lapis
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 2.4, 7), trunkMat);
+                    trunk.position.y = 1.2;
+                    const leaves1 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 8), leafMat1);
+                    leaves1.position.y = 3.2;
+                    const leaves2 = new THREE.Mesh(new THREE.ConeGeometry(1.35, 2.5, 8), leafMat2);
+                    leaves2.position.y = 4.6;
+                    tree.add(trunk, leaves1, leaves2);
+                    tree.position.set(side * (9.5 + Math.random() * 6), -6.5, z + 4);
+                    scene.add(tree);
+                    worldObjects.push(tree);
+                });
+            }
+        }
+
+        function createGate(zPos, yPos, bannerTex, isFinish = false) {
+            const gate = new THREE.Group();
+            const pillarMat = new THREE.MeshStandardMaterial({ color: isFinish ? 0xdc2626 : 0x059669, roughness: 0.35 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.25 });
+
+            const leftPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 5.2, 14), pillarMat);
+            leftPillar.position.set(-3.4, 2.6, 0);
+            leftPillar.castShadow = true;
+
+            const rightPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 5.2, 14), pillarMat);
+            rightPillar.position.set(3.4, 2.6, 0);
+            rightPillar.castShadow = true;
+
+            const bannerBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(7.4, 1.5, 0.25),
+                new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.35 })
+            );
+            bannerBoard.position.set(0, 4.6, 0);
+            bannerBoard.castShadow = true;
+
+            const capL = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), goldMat);
+            capL.position.set(-3.4, 5.3, 0);
+            const capR = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), goldMat);
+            capR.position.set(3.4, 5.3, 0);
+
+            gate.add(leftPillar, rightPillar, bannerBoard, capL, capR);
+            gate.position.set(0, yPos, zPos);
+            scene.add(gate);
+            worldObjects.push(gate);
+        }
+
+        function addPlatform(x, y, z, w, h, d, options = {}) {
+            const {
+                type = 'normal', // 'normal', 'moving', 'bouncy', 'finish'
+                moveConfig = null
+            } = options;
+
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            let topTex = normalTrackTex;
+            let baseColor = 0x0d9488;
+            let trimColor = 0x10b981;
+
+            if (type === 'moving' || moveConfig) {
+                topTex = movingTrackTex;
+                baseColor = 0x0369a1;
+                trimColor = 0x38bdf8;
+            }
+            if (type === 'bouncy') {
+                topTex = bouncyTrackTex;
+                baseColor = 0xb45309;
+                trimColor = 0xfacc15;
+            }
+            if (type === 'finish') {
+                topTex = finishTrackTex;
+                baseColor = 0xb91c1c;
+                trimColor = 0xfacc15;
+            }
+
+            const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.45 });
+            const baseMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.65 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.3, emissive: trimColor, emissiveIntensity: 0.15 });
+
+            const topMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.36, d), topMat);
+            topMesh.position.y = -h * 0.18;
+            topMesh.receiveShadow = true;
+            topMesh.castShadow = true;
+
+            const trimMesh = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, h * 0.14, d + 0.14), trimMat);
+            trimMesh.position.y = -h * 0.38;
+
+            const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, h * 0.56, d * 0.92), baseMat);
+            baseMesh.position.y = -h * 0.72;
+            baseMesh.receiveShadow = true;
+
+            group.add(topMesh, trimMesh, baseMesh);
+            scene.add(group);
+            worldObjects.push(group);
+
+            const platData = {
+                mesh: group,
+                w, h, d,
+                type,
+                bouncy: type === 'bouncy',
+                baseX: x, baseY: y, baseZ: z,
+                prevX: x, prevY: y, prevZ: z,
+                deltaX: 0, deltaY: 0, deltaZ: 0,
+                moveConfig
+            };
+            platforms.push(platData);
+            return platData;
+        }
+
+        function addMedkitObstacle(x, y, z, w = 2.2, h = 1.1, d = 1.1, moveAxis = null, range = 0, speed = 2) {
+            const obs = new THREE.Group();
+            obs.position.set(x, y + h / 2, z);
+
+            const boxMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.1 });
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.25 });
+
+            const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat);
+            box.castShadow = true;
+            box.receiveShadow = true;
+            obs.add(box);
+
+            // Pegangan atas kotak P3K
+            const handle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 12, Math.PI), metalMat);
+            handle.position.y = h / 2;
+            obs.add(handle);
+
+            // Simbol Palang Putih di depan & belakang
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, d + 0.05), crossMat);
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, d + 0.05), crossMat);
+            obs.add(c1, c2);
+
+            scene.add(obs);
+            worldObjects.push(obs);
+
+            obstacles.push({
+                type: 'box',
+                mesh: obs,
+                w, h, d,
+                baseX: x, baseY: y + h / 2, baseZ: z,
+                moveAxis, range, speed,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function addSpinnerObstacle(x, y, z, length = 5.5, speed = 1.8) {
+            const spinner = new THREE.Group();
+            spinner.position.set(x, y + 0.75, z);
+
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.3 });
+            const barMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.3 });
+            const tipMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.4 });
+
+            const centerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 1.65, 14), poleMat);
+            centerPole.castShadow = true;
+
+            const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), tipMat);
+            beacon.position.y = 0.95;
+
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(length, 0.45, 0.45), barMat);
+            bar.position.y = 0.2;
+            bar.castShadow = true;
+
+            // Ujung palang kuning agar terlihat jelas saat berputar
+            const tipL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.5), tipMat);
+            tipL.position.set(-length / 2 + 0.2, 0.2, 0);
+            const tipR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.5), tipMat);
+            tipR.position.set(length / 2 - 0.2, 0.2, 0);
+
+            spinner.add(centerPole, beacon, bar, tipL, tipR);
+            scene.add(spinner);
+            worldObjects.push(spinner);
+
+            obstacles.push({
+                type: 'spinner',
+                mesh: spinner,
+                barMesh: bar,
+                length,
+                speed,
+                angle: Math.random() * Math.PI
+            });
+        }
+
+        function addCKGFlag(x, y, z) {
+            const flagGroup = new THREE.Group();
+            flagGroup.position.set(x, y + 1.1, z);
+
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06, 0.06, 2.0, 10),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 })
+            );
+            pole.position.x = -0.45;
+            pole.castShadow = true;
+
+            const finial = new THREE.Mesh(
+                new THREE.SphereGeometry(0.11, 10, 10),
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.4 })
+            );
+            finial.position.set(-0.45, 1.04, 0);
+
+            const cloth = new THREE.Mesh(
+                new THREE.BoxGeometry(1.12, 0.72, 0.06),
+                new THREE.MeshStandardMaterial({ map: flagTexture, roughness: 0.35 })
+            );
+            cloth.position.set(0.12, 0.55, 0);
+            cloth.castShadow = true;
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.45, 0.68, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = -1.02;
+
+            flagGroup.add(pole, finial, cloth, ring);
+            scene.add(flagGroup);
+            worldObjects.push(flagGroup);
+
+            flags.push({
+                mesh: flagGroup,
+                collected: false,
+                baseY: y + 1.1,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function addCheckpoint(x, y, z) {
+            const cpGroup = new THREE.Group();
+            cpGroup.position.set(x, y, z);
+
+            const pad = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.25, 1.35, 0.16, 20),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, emissive: 0x0284c7, emissiveIntensity: 0.25 })
+            );
+            pad.position.y = 0.08;
+
+            const beacon = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.45, 0),
+                new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.55 })
+            );
+            beacon.position.y = 1.45;
+
+            cpGroup.add(pad, beacon);
+            scene.add(cpGroup);
+            worldObjects.push(cpGroup);
+
+            checkpoints.push({
+                mesh: cpGroup,
+                beacon,
+                pos: new THREE.Vector3(x, y + 0.2, z),
+                activated: false
+            });
+        }
+
+        function buildStageLevel(stageIdx) {
+            clearWorld();
+            const stageInfo = STAGES[stageIdx];
+            const diff = DIFFICULTY_SETTINGS[selectedDifficulty];
+            const gMult = diff.gapMult;
+            const sMult = diff.speedMult;
+
+            // Update Sky Dome, Sun & Fog sesuai tema stage
+            skyUniforms.topColor.value.setHex(stageInfo.zenith);
+            skyUniforms.bottomColor.value.setHex(stageInfo.horizon);
+            sunMesh.material.color.setHex(stageInfo.sunColor);
+            sunHalo.material.color.setHex(stageInfo.sunColor);
+            scene.fog.color.setHex(stageInfo.fogColor);
+            hemiLight.intensity = stageInfo.isNight ? 0.65 : 0.88;
+            dirLight.intensity = stageInfo.isNight ? 0.85 : 1.05;
+
+            // Platform Start
+            addPlatform(0, 0, 0, 8, 1.4, 10, { type: 'normal' });
+            createGate(-3.5, 0, startBannerTex, false);
+
+            let z = -8;
+            let y = 0;
+
+            if (stageIdx === 0) {
+                // STAGE 1: Halaman Puskesmas Telagasari
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.0 * gMult;
+                addPlatform(0, 0, z - 4, 6.6, 1.4, 8);
+                addMedkitObstacle(0, 0, z - 4, 2.3, 0.9, 1.0);
+                addCKGFlag(0, 0, z - 6.8);
+                z -= 8;
+
+                z -= 4.2 * gMult;
+                y = 0.4;
+                addPlatform(0, y, z - 4.5, 6.5, 1.4, 9);
+                addCheckpoint(0, y, z - 2);
+                addMedkitObstacle(-1.4, y, z - 5.5, 2.0, 0.95, 1.0);
+                addCKGFlag(1.6, y, z - 5.5);
+                z -= 9;
+
+                z -= 4.3 * gMult;
+                y = 0.8;
+                addPlatform(0, y, z - 4, 6.0, 1.4, 8);
+                addCKGFlag(-1.5, y, z - 3);
+                addCKGFlag(1.5, y, z - 6);
+                z -= 8;
+
+            } else if (stageIdx === 1) {
+                // STAGE 2: Pos Pendaftaran & Tensi
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.3 * gMult;
+                addPlatform(0, 0, z - 3, 4.3, 1.2, 5.5, { type: 'moving', moveConfig: { axis: 'x', range: 3.1, speed: 1.5 * sMult } });
+                addCKGFlag(0, 0, z - 3);
+                z -= 6;
+
+                z -= 4.4 * gMult;
+                y = 0.3;
+                addPlatform(0, y, z - 5, 6.2, 1.4, 10);
+                addMedkitObstacle(0, y, z - 3.5, 2.5, 1.1, 1.0, 'x', 2.0, 2.0 * sMult);
+                addCKGFlag(0, y, z - 6.5);
+                addCheckpoint(0, y, z - 8.8);
+                z -= 10;
+
+                z -= 4.5 * gMult;
+                y = 0.6;
+                addPlatform(0, y, z - 3, 4.1, 1.2, 5.5, { type: 'moving', moveConfig: { axis: 'x', range: -3.4, speed: 1.8 * sMult } });
+                addCKGFlag(0, y, z - 3);
+                z -= 6;
+
+                z -= 4.4 * gMult;
+                y = 0.9;
+                addPlatform(0, y, z - 4.5, 5.8, 1.4, 9);
+                addMedkitObstacle(0, y, z - 4.5, 2.6, 1.15, 1.0, 'x', 1.8, 2.2 * sMult);
+                addCKGFlag(0, y, z - 7.5);
+                z -= 9;
+
+            } else if (stageIdx === 2) {
+                // STAGE 3: Jalur Laboratorium CKG
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.5 * gMult;
+                y = 0.8;
+                addPlatform(0, y, z - 3, 4.4, 1.2, 5.5, { type: 'moving', moveConfig: { axis: 'y', range: 1.2, speed: 1.7 * sMult } });
+                addCKGFlag(0, y, z - 3);
+                z -= 6;
+
+                z -= 4.5 * gMult;
+                y = 1.2;
+                addPlatform(0, y, z - 5.5, 6.4, 1.4, 11);
+                addSpinnerObstacle(0, y, z - 5.5, 5.5, 1.8 * sMult);
+                addCKGFlag(-2.0, y, z - 5.5);
+                addCheckpoint(0, y, z - 9.8);
+                z -= 11;
+
+                z -= 4.6 * gMult;
+                y = 1.5;
+                addPlatform(-1.8, y, z - 2.8, 3.8, 1.2, 4.8, { type: 'moving', moveConfig: { axis: 'x', range: 2.5, speed: 1.9 * sMult } });
+                addCKGFlag(-1.8, y, z - 2.8);
+                z -= 5.6;
+
+                z -= 4.6 * gMult;
+                y = 1.8;
+                addPlatform(1.8, y, z - 2.8, 3.8, 1.2, 4.8, { type: 'moving', moveConfig: { axis: 'y', range: 1.1, speed: 2.0 * sMult } });
+                addCKGFlag(1.8, y, z - 2.8);
+                z -= 5.6;
+
+                z -= 4.5 * gMult;
+                y = 2.0;
+                addPlatform(0, y, z - 4.5, 5.6, 1.4, 9);
+                addMedkitObstacle(0, y, z - 4.5, 3.0, 1.25, 1.1);
+                addCKGFlag(0, y, z - 7.5);
+                z -= 9;
+
+            } else if (stageIdx === 3) {
+                // STAGE 4: Taman Gizi Seimbang (Kenalkan Platform Trampolin Bouncy!)
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.2 * gMult;
+                addPlatform(0, 0, z - 2.5, 4.2, 1.2, 4.6, { type: 'bouncy' });
+                addCKGFlag(0, 2.2, z - 4.8);
+                z -= 5;
+
+                z -= 4.8 * gMult;
+                y = 3.2; // Tinggi, dicapai lewat trampolin!
+                addPlatform(0, y, z - 4.5, 6.2, 1.4, 9);
+                addCheckpoint(0, y, z - 2);
+                addMedkitObstacle(0, y, z - 5.5, 2.6, 1.1, 1.0, 'x', 1.8, 2.0 * sMult);
+                addCKGFlag(0, y, z - 7.5);
+                z -= 9;
+
+                z -= 4.5 * gMult;
+                addPlatform(0, y - 0.8, z - 2.5, 4.0, 1.2, 4.5, { type: 'bouncy' });
+                addCKGFlag(0, y + 1.8, z - 4.5);
+                z -= 5;
+
+                z -= 4.8 * gMult;
+                y = 5.2;
+                addPlatform(0, y, z - 5, 6.0, 1.4, 10);
+                addSpinnerObstacle(0, y, z - 5, 5.2, 2.0 * sMult);
+                addCKGFlag(-2.0, y, z - 5);
+                addCKGFlag(2.0, y, z - 8);
+                z -= 10;
+
+            } else if (stageIdx === 4) {
+                // STAGE 5: Lorong Imunisasi Sehat
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.6 * gMult;
+                y = 0.5;
+                addPlatform(0, y, z - 2.5, 3.8, 1.2, 4.6, { type: 'moving', moveConfig: { axis: 'x', range: 3.2, speed: 2.1 * sMult } });
+                addCKGFlag(0, y, z - 2.5);
+                z -= 5;
+
+                z -= 4.6 * gMult;
+                y = 0.9;
+                addPlatform(0, y, z - 6, 5.8, 1.4, 12);
+                addCheckpoint(0, y, z - 1.5);
+                addMedkitObstacle(-1.2, y, z - 4.8, 2.4, 1.2, 1.0, 'x', 1.5, 2.3 * sMult);
+                addMedkitObstacle(1.2, y, z - 8.8, 2.4, 1.2, 1.0, 'x', -1.5, 2.3 * sMult);
+                addCKGFlag(0, y, z - 6.8);
+                z -= 12;
+
+                z -= 4.6 * gMult;
+                y = 1.3;
+                addPlatform(0, y, z - 6, 6.0, 1.4, 12);
+                addSpinnerObstacle(0, y, z - 3.5, 5.2, 2.1 * sMult);
+                addSpinnerObstacle(0, y, z - 8.5, 5.2, -2.1 * sMult);
+                addCKGFlag(-2.1, y, z - 6);
+                addCKGFlag(2.1, y, z - 10.5);
+                z -= 12;
+
+            } else if (stageIdx === 5) {
+                // STAGE 6: Jembatan Posyandu (Zigzag & Platform Geser)
+                addCKGFlag(0, 0, -6.5);
+
+                const zigX = [-2.2, 2.2, -2.2, 2.2];
+                for (let i = 0; i < zigX.length; i++) {
+                    z -= 4.6 * gMult;
+                    y += 0.4;
+                    const isMov = i % 2 === 1;
+                    addPlatform(zigX[i], y, z - 2.2, 3.3, 1.2, 4.2, isMov ? { type: 'moving', moveConfig: { axis: 'z', range: 1.5, speed: 1.8 * sMult } } : {});
+                    addCKGFlag(zigX[i], y, z - 2.2);
+                    z -= 4.4;
+                }
+
+                z -= 4.5 * gMult;
+                y += 0.3;
+                addPlatform(0, y, z - 5.5, 6.0, 1.4, 11);
+                addCheckpoint(0, y, z - 1.5);
+                addSpinnerObstacle(0, y, z - 6, 5.4, 2.2 * sMult);
+                addCKGFlag(0, y, z - 9.5);
+                z -= 11;
+
+            } else if (stageIdx === 6) {
+                // STAGE 7: Tanjakan Kebugaran Jasmani (Kombinasi Trampolin & Platform Naik-Turun)
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.4 * gMult;
+                addPlatform(0, 0, z - 2.3, 4.0, 1.2, 4.4, { type: 'bouncy' });
+                addCKGFlag(0, 2.3, z - 4.2);
+                z -= 4.6;
+
+                z -= 4.7 * gMult;
+                y = 3.0;
+                addPlatform(0, y, z - 3.0, 4.2, 1.2, 5.2, { type: 'moving', moveConfig: { axis: 'y', range: 1.3, speed: 2.0 * sMult } });
+                addCKGFlag(0, y, z - 3.0);
+                z -= 5.8;
+
+                z -= 4.7 * gMult;
+                y = 3.5;
+                addPlatform(0, y, z - 5.5, 6.0, 1.4, 11);
+                addCheckpoint(0, y, z - 1.5);
+                addMedkitObstacle(0, y, z - 5.0, 2.6, 1.2, 1.0, 'x', 1.8, 2.5 * sMult);
+                addSpinnerObstacle(0, y, z - 8.5, 5.2, 2.3 * sMult);
+                addCKGFlag(0, y, z - 10);
+                z -= 11;
+
+                z -= 4.4 * gMult;
+                addPlatform(0, y, z - 2.3, 4.0, 1.2, 4.4, { type: 'bouncy' });
+                addCKGFlag(0, y + 2.4, z - 4.2);
+                z -= 4.6;
+                y += 3.0;
+
+            } else if (stageIdx === 7) {
+                // STAGE 8: Medan Evakuasi Medis (Malam Berbintang)
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.7 * gMult;
+                y = 0.4;
+                addPlatform(0, y, z - 2.4, 3.4, 1.2, 4.5, { type: 'moving', moveConfig: { axis: 'x', range: 3.5, speed: 2.3 * sMult } });
+                addCKGFlag(0, y, z - 2.4);
+                z -= 4.8;
+
+                z -= 4.7 * gMult;
+                y = 0.8;
+                addPlatform(0, y, z - 6.5, 5.8, 1.4, 13);
+                addCheckpoint(0, y, z - 1.5);
+                addSpinnerObstacle(0, y, z - 4.5, 5.4, 2.4 * sMult);
+                addMedkitObstacle(0, y, z - 8.5, 2.8, 1.25, 1.0, 'x', 1.6, 2.6 * sMult);
+                addSpinnerObstacle(0, y, z - 11.2, 5.4, -2.4 * sMult);
+                addCKGFlag(-2.0, y, z - 4.5);
+                addCKGFlag(2.0, y, z - 11.2);
+                z -= 13;
+
+                z -= 4.7 * gMult;
+                y = 1.2;
+                addPlatform(0, y, z - 2.4, 3.4, 1.2, 4.5, { type: 'moving', moveConfig: { axis: 'y', range: 1.4, speed: 2.3 * sMult } });
+                addCKGFlag(0, y, z - 2.4);
+                z -= 4.8;
+
+            } else if (stageIdx === 8) {
+                // STAGE 9: Arena Lomba Tingkat Kabupaten
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.8 * gMult;
+                y = 0.5;
+                addPlatform(-2.0, y, z - 2.2, 3.1, 1.2, 4.2, { type: 'moving', moveConfig: { axis: 'x', range: 2.4, speed: 2.5 * sMult } });
+                addCKGFlag(-2.0, y, z - 2.2);
+                z -= 4.6;
+
+                z -= 4.8 * gMult;
+                y = 1.0;
+                addPlatform(2.0, y, z - 2.2, 3.1, 1.2, 4.2, { type: 'moving', moveConfig: { axis: 'x', range: -2.4, speed: 2.5 * sMult } });
+                addCKGFlag(2.0, y, z - 2.2);
+                z -= 4.6;
+
+                z -= 4.6 * gMult;
+                y = 1.4;
+                addPlatform(0, y, z - 6.0, 5.6, 1.4, 12);
+                addCheckpoint(0, y, z - 1.5);
+                addSpinnerObstacle(0, y, z - 5.0, 5.2, 2.6 * sMult);
+                addMedkitObstacle(-1.0, y, z - 8.5, 2.4, 1.3, 1.0, 'x', 1.6, 2.8 * sMult);
+                addCKGFlag(0, y, z - 10.5);
+                z -= 12;
+
+                z -= 4.5 * gMult;
+                addPlatform(0, y, z - 2.2, 3.8, 1.2, 4.2, { type: 'bouncy' });
+                addCKGFlag(0, y + 2.4, z - 4.0);
+                z -= 4.5;
+                y += 2.8;
+
+                z -= 4.8 * gMult;
+                addPlatform(0, y, z - 4.5, 5.2, 1.4, 9);
+                addSpinnerObstacle(0, y, z - 4.5, 5.0, -2.7 * sMult);
+                addCKGFlag(0, y, z - 7.5);
+                z -= 9;
+
+            } else {
+                // STAGE 10: Grand Final Juara CKG Telagasari (Epik & Lengkap!)
+                addCKGFlag(0, 0, -6.5);
+
+                z -= 4.8 * gMult;
+                y = 0.5;
+                addPlatform(0, y, z - 2.3, 3.4, 1.2, 4.4, { type: 'moving', moveConfig: { axis: 'x', range: 3.6, speed: 2.5 * sMult } });
+                addCKGFlag(0, y, z - 2.3);
+                z -= 4.8;
+
+                z -= 4.5 * gMult;
+                addPlatform(0, y, z - 2.2, 3.8, 1.2, 4.2, { type: 'bouncy' });
+                addCKGFlag(0, y + 2.3, z - 4.2);
+                z -= 4.5;
+                y += 3.0;
+
+                z -= 4.8 * gMult;
+                addPlatform(0, y, z - 6.5, 5.8, 1.4, 13);
+                addCheckpoint(0, y, z - 1.5);
+                addSpinnerObstacle(0, y, z - 4.8, 5.5, 2.6 * sMult);
+                addMedkitObstacle(0, y, z - 9.0, 2.8, 1.3, 1.1, 'x', 1.7, 2.8 * sMult);
+                addCKGFlag(-2.0, y, z - 4.8);
+                addCKGFlag(0, y, z - 11.5);
+                z -= 13;
+
+                z -= 4.8 * gMult;
+                y += 0.4;
+                addPlatform(-2.0, y, z - 2.2, 3.0, 1.2, 4.0);
+                addCKGFlag(-2.0, y, z - 2.2);
+                z -= 4.4;
+
+                z -= 4.8 * gMult;
+                y += 0.4;
+                addPlatform(2.0, y, z - 2.2, 3.0, 1.2, 4.0, { type: 'moving', moveConfig: { axis: 'x', range: -2.6, speed: 2.6 * sMult } });
+                addCKGFlag(2.0, y, z - 2.2);
+                z -= 4.4;
+
+                z -= 4.7 * gMult;
+                y += 0.3;
+                addPlatform(0, y, z - 5.5, 5.4, 1.4, 11);
+                addCheckpoint(0, y, z - 1.5);
+                addSpinnerObstacle(0, y, z - 5.0, 5.2, 2.8 * sMult);
+                addSpinnerObstacle(0, y, z - 8.5, 5.2, -2.8 * sMult);
+                addCKGFlag(0, y, z - 9.8);
+                z -= 11;
+            }
+
+            // Platform Finish Puskesmas Telagasari
+            z -= 4.6 * gMult;
+            const finishZ = z - 4.5;
+            addPlatform(0, y, finishZ, 8.8, 1.6, 9.5, { type: 'finish' });
+            createGate(finishZ - 1.5, y, finishBannerTex, true);
+
+            finishZone = {
+                x: 0,
+                y: y,
+                z: finishZ - 1.5,
+                w: 7.8,
+                d: 3.6
+            };
+
+            addDecorations(finishZ, stageInfo.isNight);
+        }
+
+        // ==========================================
+        // 7. STATE PERMAINAN & KONTROL INPUT
+        // ==========================================
+        let gameState = 'MENU';
+        let lives = 3;
+        let collectedFlags = 0;
+        let elapsedTime = 0;
+        let spawnPoint = new THREE.Vector3(0, 0.5, 2.5);
+
+        const playerState = {
+            pos: new THREE.Vector3(0, 0.5, 2.5),
+            vel: new THREE.Vector3(0, 0, 0),
+            onGround: false,
+            facingAngle: Math.PI,
+            walkCycle: 0,
+            invulnTimer: 0,
+            squash: 1.0
+        };
+
+        const keys = { up: false, down: false, left: false, right: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = true;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = true;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                triggerJump();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = false;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = false;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+        });
+
+        function bindTouchButton(id, keyName) {
+            const btn = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); };
+            const end = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); };
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('touchend', end, { passive: false });
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('mouseup', end);
+            btn.addEventListener('mouseleave', end);
+        }
+        bindTouchButton('touch-up', 'up');
+        bindTouchButton('touch-down', 'down');
+        bindTouchButton('touch-left', 'left');
+        bindTouchButton('touch-right', 'right');
+
+        const jumpBtn = document.getElementById('touch-jump');
+        const onJumpPress = (e) => { e.preventDefault(); triggerJump(); };
+        jumpBtn.addEventListener('touchstart', onJumpPress, { passive: false });
+        jumpBtn.addEventListener('mousedown', onJumpPress);
+
+        function triggerJump() {
+            if (gameState !== 'PLAYING') return;
+            if (playerState.onGround) {
+                playerState.vel.y = 12.8;
+                playerState.onGround = false;
+                playerState.squash = 1.22; // Stretch ke atas saat melompat
+                playSound('jump');
+                spawnJumpDust(playerState.pos);
+            }
+        }
+
+        // ==========================================
+        // 8. PARTIKEL KONFETI & DEBU LOMPAT
+        // ==========================================
+        function spawnJumpDust(pos) {
+            for (let i = 0; i < 6; i++) {
+                const mesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.14, 6, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+                );
+                mesh.position.set(pos.x + (Math.random() - 0.5) * 0.5, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 0.5);
+                scene.add(mesh);
+                particles.push({
+                    mesh,
+                    vel: new THREE.Vector3((Math.random() - 0.5) * 2.5, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 2.5),
+                    life: 0.45
+                });
+            }
+        }
+
+        function spawnConfetti(pos, count = 24) {
+            const colors = [0xfacc15, 0x10b981, 0xef4444, 0x3b82f6, 0xf97316];
+            for (let i = 0; i < count; i++) {
+                const mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.18, 0.18, 0.05),
+                    new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
+                );
+                mesh.position.set(pos.x, pos.y + 1.2, pos.z);
+                scene.add(mesh);
+                particles.push({
+                    mesh,
+                    vel: new THREE.Vector3((Math.random() - 0.5) * 7, 4 + Math.random() * 6, (Math.random() - 0.5) * 7),
+                    life: 1.3
+                });
+            }
+        }
+
+        // ==========================================
+        // 9. LOGIKA UI MENU & HUD
+        // ==========================================
+        function renderStageButtons() {
+            const grid = document.getElementById('stage-grid');
+            grid.innerHTML = '';
+            STAGES.forEach((st, idx) => {
+                const active = selectedStage === idx;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    selectedStage = idx;
+                    renderStageButtons();
+                    buildStageLevel(idx); // Pratinjau tema langit stage langsung di belakang menu!
+                };
+                btn.className = `p-2 rounded-2xl border-2 text-left sm:text-center transition ${
+                    active
+                        ? 'border-emerald-600 bg-emerald-600 text-white shadow-md scale-[1.02]'
+                        : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-700'
+                }`;
+                btn.innerHTML = `
+                    <div class="font-game font-bold text-xs sm:text-sm">${st.shortName}</div>
+                    <div class="text-[10px] leading-tight mt-0.5 ${active ? 'text-emerald-100' : 'text-slate-500'}">${st.desc}</div>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function selectCharacter(gender) {
+            selectedCharacter = gender;
+            buildCharacter(gender);
+
+            const mCard = document.getElementById('char-male');
+            const fCard = document.getElementById('char-female');
+            if (gender === 'male') {
+                mCard.className = 'char-card p-3 rounded-2xl border-3 border-emerald-600 bg-emerald-50/90 text-left flex items-center gap-3 transition shadow-sm';
+                fCard.className = 'char-card p-3 rounded-2xl border-2 border-slate-200 bg-white/80 text-left flex items-center gap-3 transition hover:border-emerald-400';
+            } else {
+                fCard.className = 'char-card p-3 rounded-2xl border-3 border-emerald-600 bg-emerald-50/90 text-left flex items-center gap-3 transition shadow-sm';
+                mCard.className = 'char-card p-3 rounded-2xl border-2 border-slate-200 bg-white/80 text-left flex items-center gap-3 transition hover:border-emerald-400';
+            }
+        }
+
+        function selectDifficulty(diff) {
+            selectedDifficulty = diff;
+            ['easy', 'normal', 'hard'].forEach(d => {
+                const btn = document.getElementById(`diff-${d}`);
+                if (d === diff) {
+                    btn.className = 'diff-btn py-2 px-3 rounded-xl border-3 border-emerald-600 bg-emerald-50 font-game font-bold text-sm text-emerald-800 transition shadow-sm';
+                } else {
+                    btn.className = 'diff-btn py-2 px-3 rounded-xl border-2 border-slate-200 bg-white font-game font-bold text-sm text-slate-700 transition hover:border-emerald-300';
+                }
+            });
+        }
+
+        function showToast(text) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = text;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function updateHUD() {
+            const st = STAGES[currentStageIndex];
+            const diff = DIFFICULTY_SETTINGS[selectedDifficulty];
+
+            document.getElementById('hud-stage-num').textContent = currentStageIndex + 1;
+            document.getElementById('hud-stage-name').textContent = st.name;
+            document.getElementById('hud-stage-progress').textContent = `${currentStageIndex + 1}/${STAGES.length}`;
+
+            const badge = document.getElementById('hud-diff-badge');
+            badge.textContent = diff.label;
+            badge.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${diff.badgeClass}`;
+
+            document.getElementById('hud-flags').textContent = collectedFlags;
+            document.getElementById('hud-total-flags').textContent = flags.length;
+            document.getElementById('hud-hearts').textContent = lives > 0 ? '❤️'.repeat(lives) : '💔';
+        }
+
+        function startGame(stageIdx) {
+            initAudio();
+            currentStageIndex = stageIdx;
+            selectedStage = stageIdx;
+
+            const diff = DIFFICULTY_SETTINGS[selectedDifficulty];
+            lives = diff.lives;
+            collectedFlags = 0;
+            elapsedTime = 0;
+
+            buildCharacter(selectedCharacter);
+            buildStageLevel(stageIdx);
+
+            spawnPoint.set(0, 0.2, 2.5);
+            respawnPlayer(false);
+
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('hud-overlay').classList.remove('hidden');
+
+            gameState = 'PLAYING';
+            updateHUD();
+            showToast(`🏁 ${STAGES[stageIdx].shortName}: ${STAGES[stageIdx].name}`);
+        }
+
+        function respawnPlayer(playFallSound = true) {
+            if (playFallSound) playSound('fall');
+            playerState.pos.copy(spawnPoint);
+            playerState.vel.set(0, 0, 0);
+            playerState.onGround = false;
+            playerState.facingAngle = Math.PI;
+            playerState.invulnTimer = 1.2;
+            playerGroup.position.copy(playerState.pos);
+        }
+
+        function returnToMenu() {
+            gameState = 'MENU';
+            document.getElementById('hud-overlay').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+            renderStageButtons();
+        }
+
+        function nextStage() {
+            if (currentStageIndex + 1 < STAGES.length) {
+                startGame(currentStageIndex + 1);
+            } else {
+                startGame(0);
+            }
+        }
+
+        function endGame(isWin) {
+            gameState = 'ENDED';
+            document.getElementById('hud-overlay').classList.add('hidden');
+            const resScreen = document.getElementById('result-screen');
+            resScreen.classList.remove('hidden');
+
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const sub = document.getElementById('result-subtitle');
+            const nextBtn = document.getElementById('btn-next-stage');
+
+            document.getElementById('result-flags').textContent = `${collectedFlags} / ${flags.length}`;
+            document.getElementById('result-time').textContent = formatTime(elapsedTime);
+
+            if (isWin) {
+                playSound('win');
+                spawnConfetti(playerState.pos, 45);
+                if (currentStageIndex === STAGES.length - 1) {
+                    icon.textContent = '👑';
+                    title.textContent = 'JUARA LOMBA CKG!';
+                    sub.textContent = `Luar biasa! Anda menaklukkan seluruh ${STAGES.length} Stage Lomba CKG Puskesmas Telagasari!`;
+                    nextBtn.textContent = '🔁 Main Dari Awal';
+                } else {
+                    icon.textContent = '🏆';
+                    title.textContent = 'STAGE SELESAI!';
+                    sub.textContent = `Mantap! Siap lanjut ke ${STAGES[currentStageIndex + 1].shortName}?`;
+                    nextBtn.textContent = 'Lanjut Stage ➡️';
+                }
+                nextBtn.classList.remove('hidden');
+            } else {
+                icon.textContent = '🏥';
+                title.textContent = 'COBA LAGI YUK!';
+                sub.textContent = 'Jangan menyerah! Tetap semangat jaga kesehatan bersama Puskesmas Telagasari.';
+                nextBtn.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 10. LOOP SIMULASI & FISIKA 3D
+        // ==========================================
+        const clock = new THREE.Clock();
+        let totalTime = 0;
+
+        function updateSimulation(dt) {
+            totalTime += dt;
+
+            // Animasi awan melayang pelan
+            animatedClouds.forEach(c => {
+                c.mesh.position.x += c.speed * dt;
+                if (c.mesh.position.x > 65) c.mesh.position.x = -65;
+            });
+
+            // Update partikel
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                p.vel.y -= 14 * dt;
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.mesh.rotation.x += 5 * dt;
+                p.mesh.rotation.y += 5 * dt;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Menu preview
+            if (gameState === 'MENU') {
+                playerGroup.position.set(0, 0, 1.5);
+                playerGroup.rotation.y = Math.sin(totalTime * 1.4) * 0.55;
+                playerShadow.position.set(0, 0.03, 1.5);
+                playerShadow.scale.set(1, 1, 1);
+                playerShadow.visible = true;
+                if (playerParts.leftArm) {
+                    playerParts.leftArm.rotation.x = Math.sin(totalTime * 3) * 0.25;
+                    playerParts.rightArm.rotation.x = -Math.sin(totalTime * 3) * 0.25;
+                }
+                camera.position.lerp(new THREE.Vector3(0, 3.2, 6.8), 0.08);
+                camera.lookAt(0, 1.6, 0);
+                return;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            elapsedTime += dt;
+            document.getElementById('hud-timer').textContent = formatTime(elapsedTime);
+            if (playerState.invulnTimer > 0) playerState.invulnTimer -= dt;
+
+            // 1. Update Platform Bergerak
+            platforms.forEach(p => {
+                p.prevX = p.mesh.position.x;
+                p.prevY = p.mesh.position.y;
+                p.prevZ = p.mesh.position.z;
+
+                if (p.moveConfig) {
+                    const offset = Math.sin(totalTime * p.moveConfig.speed) * p.moveConfig.range;
+                    if (p.moveConfig.axis === 'x') p.mesh.position.x = p.baseX + offset;
+                    if (p.moveConfig.axis === 'y') p.mesh.position.y = p.baseY + offset;
+                    if (p.moveConfig.axis === 'z') p.mesh.position.z = p.baseZ + offset;
+                }
+
+                p.deltaX = p.mesh.position.x - p.prevX;
+                p.deltaY = p.mesh.position.y - p.prevY;
+                p.deltaZ = p.mesh.position.z - p.prevZ;
+            });
+
+            // 2. Update Rintangan
+            obstacles.forEach(obs => {
+                if (obs.type === 'box' && obs.moveAxis) {
+                    const offset = Math.sin(totalTime * obs.speed + obs.phase) * obs.range;
+                    if (obs.moveAxis === 'x') obs.mesh.position.x = obs.baseX + offset;
+                    if (obs.moveAxis === 'z') obs.mesh.position.z = obs.baseZ + offset;
+                } else if (obs.type === 'spinner') {
+                    obs.angle += obs.speed * dt;
+                    obs.mesh.rotation.y = obs.angle;
+                }
+            });
+
+            // 3. Animasi Bendera CKG & Koleksi
+            flags.forEach(f => {
+                if (!f.collected) {
+                    f.mesh.rotation.y += 2.2 * dt;
+                    f.mesh.position.y = f.baseY + Math.sin(totalTime * 3.5 + f.phase) * 0.15;
+
+                    const dist = playerState.pos.distanceTo(new THREE.Vector3(f.mesh.position.x, f.baseY - 0.8, f.mesh.position.z));
+                    if (dist < 1.38) {
+                        f.collected = true;
+                        f.mesh.visible = false;
+                        collectedFlags++;
+                        playSound('flag');
+                        spawnConfetti(f.mesh.position, 14);
+                        updateHUD();
+                        showToast(`🚩 Bendera CKG Terkumpul! (${collectedFlags}/${flags.length})`);
+                    }
+                }
+            });
+
+            // 4. Cek Checkpoint
+            checkpoints.forEach(cp => {
+                cp.beacon.rotation.y += 2.5 * dt;
+                if (!cp.activated && playerState.pos.distanceTo(cp.pos) < 1.65) {
+                    cp.activated = true;
+                    spawnPoint.copy(cp.pos);
+                    cp.beacon.material.color.setHex(0x10b981);
+                    cp.beacon.material.emissive.setHex(0x059669);
+                    playSound('checkpoint');
+                    spawnConfetti(cp.pos, 16);
+                    showToast('💾 Checkpoint Puskesmas Tersimpan!');
+                }
+            });
+
+            // 5. Input Gerak Karakter
+            const moveSpeed = 7.7;
+            let inputX = 0;
+            let inputZ = 0;
+            if (keys.left) inputX -= 1;
+            if (keys.right) inputX += 1;
+            if (keys.up) inputZ -= 1;
+            if (keys.down) inputZ += 1;
+
+            const moveVec = new THREE.Vector3(inputX, 0, inputZ);
+            if (moveVec.lengthSq() > 0) {
+                moveVec.normalize();
+                playerState.vel.x = moveVec.x * moveSpeed;
+                playerState.vel.z = moveVec.z * moveSpeed;
+                playerState.facingAngle = Math.atan2(moveVec.x, moveVec.z);
+            } else {
+                playerState.vel.x *= 0.78;
+                playerState.vel.z *= 0.78;
+            }
+
+            // Gravitasi
+            playerState.vel.y -= 30 * dt;
+
+            // Terapkan Kecepatan
+            playerState.pos.x += playerState.vel.x * dt;
+            playerState.pos.z += playerState.vel.z * dt;
+            playerState.pos.y += playerState.vel.y * dt;
+
+            // 6. Deteksi Pijakan Platform & Bayangan Kontak
+            let landedPlatform = null;
+            let shadowSurfaceY = -999;
+            const playerRadius = 0.36;
+            const wasOnGround = playerState.onGround;
+
+            for (const p of platforms) {
+                const px = p.mesh.position.x;
+                const py = p.mesh.position.y;
+                const pz = p.mesh.position.z;
+
+                const withinX = Math.abs(playerState.pos.x - px) <= (p.w / 2 + playerRadius);
+                const withinZ = Math.abs(playerState.pos.z - pz) <= (p.d / 2 + playerRadius);
+
+                if (withinX && withinZ) {
+                    if (py <= playerState.pos.y + 0.2 && py > shadowSurfaceY) {
+                        shadowSurfaceY = py;
+                    }
+                    if (playerState.vel.y <= 0 && !landedPlatform) {
+                        if (playerState.pos.y <= py + 0.16 && playerState.pos.y >= py - 0.85) {
+                            playerState.pos.y = py;
+                            if (p.bouncy) {
+                                // Pantulan Trampolin Kesehatan!
+                                playerState.vel.y = 18.2;
+                                playerState.onGround = false;
+                                playerState.squash = 1.28;
+                                playSound('bounce');
+                                spawnJumpDust(playerState.pos);
+                                showToast('⚡ Lompatan Gizi Seimbang!');
+                            } else {
+                                playerState.vel.y = 0;
+                                playerState.onGround = true;
+                                if (!wasOnGround) playerState.squash = 0.82; // Squash mendarat
+                            }
+                            landedPlatform = p;
+                        }
+                    }
+                }
+            }
+
+            if (!landedPlatform && playerState.vel.y < -0.5) {
+                playerState.onGround = false;
+            }
+
+            // Update posisi & skala bayangan di bawah kaki pemain
+            if (shadowSurfaceY > -900) {
+                const heightAbove = Math.max(0, playerState.pos.y - shadowSurfaceY);
+                const s = Math.max(0.35, 1.0 - heightAbove * 0.12);
+                playerShadow.visible = true;
+                playerShadow.position.set(playerState.pos.x, shadowSurfaceY + 0.03, playerState.pos.z);
+                playerShadow.scale.set(s, s, s);
+                shadowMat.opacity = Math.max(0.1, 0.38 - heightAbove * 0.05);
+            } else {
+                playerShadow.visible = false;
+            }
+
+            // Ikut terbawa platform yang bergerak
+            if (landedPlatform && !landedPlatform.bouncy) {
+                playerState.pos.x += landedPlatform.deltaX;
+                playerState.pos.y += landedPlatform.deltaY;
+                playerState.pos.z += landedPlatform.deltaZ;
+            }
+
+            // 7. Deteksi Tabrakan Rintangan
+            if (playerState.invulnTimer <= 0) {
+                for (const obs of obstacles) {
+                    if (obs.type === 'box') {
+                        const ox = obs.mesh.position.x;
+                        const oy = obs.mesh.position.y;
+                        const oz = obs.mesh.position.z;
+
+                        const hitX = Math.abs(playerState.pos.x - ox) < (obs.w / 2 + 0.28);
+                        const hitZ = Math.abs(playerState.pos.z - oz) < (obs.d / 2 + 0.28);
+                        const hitY = (playerState.pos.y + 0.1) < (oy + obs.h / 2) && (playerState.pos.y + 2.1) > (oy - obs.h / 2);
+
+                        if (hitX && hitZ && hitY) {
+                            handlePlayerHit();
+                            break;
+                        }
+                    } else if (obs.type === 'spinner') {
+                        const dx = playerState.pos.x - obs.mesh.position.x;
+                        const dz = playerState.pos.z - obs.mesh.position.z;
+                        const dist = Math.hypot(dx, dz);
+
+                        if (dist < obs.length / 2 + 0.25 && Math.abs(playerState.pos.y - (obs.mesh.position.y - 0.75)) < 1.3) {
+                            const pointAngle = Math.atan2(dz, dx);
+                            const barAngle = -obs.angle;
+                            const diffAngle = Math.abs(Math.sin(pointAngle - barAngle)) * dist;
+                            if (diffAngle < 0.42) {
+                                handlePlayerHit();
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8. Cek Jatuh Ke Jurang
+            if (playerState.pos.y < -7.5) {
+                handlePlayerHit();
+            }
+
+            // 9. Cek Garis Finish
+            if (finishZone) {
+                const inFinishX = Math.abs(playerState.pos.x - finishZone.x) < finishZone.w / 2;
+                const inFinishZ = Math.abs(playerState.pos.z - finishZone.z) < finishZone.d / 2;
+                const inFinishY = Math.abs(playerState.pos.y - finishZone.y) < 2.2;
+
+                if (inFinishX && inFinishZ && inFinishY) {
+                    endGame(true);
+                    return;
+                }
+            }
+
+            // 10. Update Visual, Squash & Stretch, & Animasi Karakter
+            playerGroup.position.copy(playerState.pos);
+            playerGroup.visible = playerState.invulnTimer > 0 ? Math.floor(playerState.invulnTimer * 16) % 2 === 0 : true;
+
+            playerState.squash += (1.0 - playerState.squash) * Math.min(1, 14 * dt);
+            if (playerParts.bodyMeshGroup) {
+                const invSq = 1 / Math.sqrt(playerState.squash);
+                playerParts.bodyMeshGroup.scale.set(invSq, playerState.squash, invSq);
+            }
+
+            let angleDiff = playerState.facingAngle - playerGroup.rotation.y;
+            while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+            while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+            playerGroup.rotation.y += angleDiff * 12 * dt;
+
+            const horizSpeed = Math.hypot(playerState.vel.x, playerState.vel.z);
+            if (!playerState.onGround) {
+                playerParts.leftArm.rotation.x = -2.4;
+                playerParts.rightArm.rotation.x = -2.4;
+                playerParts.leftLeg.rotation.x = 0.55;
+                playerParts.rightLeg.rotation.x = -0.45;
+            } else if (horizSpeed > 0.4) {
+                playerState.walkCycle += horizSpeed * 1.9 * dt;
+                const swing = Math.sin(playerState.walkCycle) * 0.85;
+                playerParts.leftArm.rotation.x = swing;
+                playerParts.rightArm.rotation.x = -swing;
+                playerParts.leftLeg.rotation.x = -swing;
+                playerParts.rightLeg.rotation.x = swing;
+            } else {
+                playerParts.leftArm.rotation.x *= 0.85;
+                playerParts.rightArm.rotation.x *= 0.85;
+                playerParts.leftLeg.rotation.x *= 0.85;
+                playerParts.rightLeg.rotation.x *= 0.85;
+            }
+
+            // 11. Update Directional Light & Kamera Mengikuti Pemain
+            dirLight.position.set(playerState.pos.x + 20, playerState.pos.y + 38, playerState.pos.z + 22);
+            dirLight.target.position.copy(playerState.pos);
+            skyDome.position.copy(playerState.pos);
+            celestialGroup.position.set(playerState.pos.x + 45, playerState.pos.y + 52, playerState.pos.z - 110);
+
+            const targetCamPos = new THREE.Vector3(
+                playerState.pos.x * 0.55,
+                playerState.pos.y + 5.6,
+                playerState.pos.z + 9.8
+            );
+            camera.position.lerp(targetCamPos, 0.1);
+            camera.lookAt(playerState.pos.x * 0.65, playerState.pos.y + 1.5, playerState.pos.z - 3.5);
+        }
+
+        function handlePlayerHit() {
+            lives--;
+            updateHUD();
+            if (lives <= 0) {
+                playSound('fall');
+                endGame(false);
+            } else {
+                showToast(`⚠️ Hati-hati! Sisa Nyawa: ${lives}`);
+                respawnPlayer(true);
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            updateSimulation(dt);
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            buildCharacter('male');
+            buildStageLevel(0);
+            renderStageButtons();
+            animate();
+        };
+    </script>
+</body>
+</html>
