@@ -289,7 +289,7 @@
             <div class="mb-4">
                 <div class="flex items-center justify-between mb-1.5">
                     <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">4. Pilih Sirkuit Balap CKG (10 Level)</label>
-                    <span class="text-[11px] font-bold text-emerald-700">10 Sirkuit Tersedia</span>
+                    <span id="unlocked-info" class="text-[11px] font-bold text-emerald-700">Terbuka: 1 / 10 Stage</span>
                 </div>
                 <div id="stage-grid" class="stage-scroll grid grid-cols-2 sm:grid-cols-5 gap-2 max-h-40 sm:max-h-none overflow-y-auto p-0.5">
                     <!-- Diisi lewat JS -->
@@ -449,6 +449,7 @@
         let selectedDifficulty = 'normal';
         let selectedStage = 0;
         let currentStageIndex = 0;
+        let unlockedStage = Math.min(STAGES.length - 1, Math.max(0, parseInt(localStorage.getItem('ckg_unlocked_stage') || '0', 10) || 0));
         let graphicsQuality = localStorage.getItem('ckg_gfx') || 'medium';
 
         // ==========================================
@@ -1148,21 +1149,32 @@
         function renderStageButtons() {
             const grid = document.getElementById('stage-grid');
             grid.innerHTML = '';
+            const info = document.getElementById('unlocked-info');
+            if (info) info.textContent = `Terbuka: ${unlockedStage + 1} / ${STAGES.length} Stage`;
+
             STAGES.forEach((st, idx) => {
+                const isLocked = idx > unlockedStage;
                 const active = selectedStage === idx;
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.onclick = () => {
-                    selectedStage = idx;
-                    renderStageButtons();
-                    buildRaceTrack(idx);
-                };
+                btn.disabled = isLocked;
+                if (!isLocked) {
+                    btn.onclick = () => {
+                        selectedStage = idx;
+                        renderStageButtons();
+                        buildRaceTrack(idx);
+                    };
+                }
                 btn.className = `p-2 rounded-2xl border-2 text-left sm:text-center transition ${
-                    active ? 'border-emerald-600 bg-emerald-600 text-white shadow-md scale-[1.02]' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-700'
+                    isLocked
+                        ? 'border-slate-200 bg-slate-100 text-slate-400 opacity-70 cursor-not-allowed'
+                        : active
+                            ? 'border-emerald-600 bg-emerald-600 text-white shadow-md scale-[1.02]'
+                            : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-700'
                 }`;
                 btn.innerHTML = `
-                    <div class="font-game font-bold text-xs sm:text-sm">${st.shortName}</div>
-                    <div class="text-[10px] leading-tight mt-0.5 ${active ? 'text-emerald-100' : 'text-slate-500'}">${st.desc}</div>
+                    <div class="font-game font-bold text-xs sm:text-sm">${isLocked ? '🔒 ' : ''}${st.shortName}</div>
+                    <div class="text-[10px] leading-tight mt-0.5 ${isLocked ? 'text-slate-400' : active ? 'text-emerald-100' : 'text-slate-500'}">${isLocked ? 'Min. Juara 2' : st.desc}</div>
                 `;
                 grid.appendChild(btn);
             });
@@ -1239,6 +1251,7 @@
 
         function returnToMenu() {
             gameState = 'MENU';
+            if (selectedStage > unlockedStage) selectedStage = unlockedStage;
             document.getElementById('hud-overlay').classList.add('hidden');
             document.getElementById('result-screen').classList.add('hidden');
             document.getElementById('menu-screen').classList.remove('hidden');
@@ -1246,7 +1259,11 @@
         }
 
         function nextStage() {
-            startGame(currentStageIndex + 1 < STAGES.length ? currentStageIndex + 1 : 0);
+            if (currentStageIndex + 1 <= unlockedStage && currentStageIndex + 1 < STAGES.length) {
+                startGame(currentStageIndex + 1);
+            } else {
+                startGame(0);
+            }
         }
 
         function finishRace(rank) {
@@ -1263,6 +1280,12 @@
             document.getElementById('result-flags').textContent = collectedFlags;
             document.getElementById('result-time').textContent = formatTime(elapsedTime);
 
+            const passed = rank <= 2; // Minimal Juara 2 untuk membuka stage berikutnya
+            if (passed && currentStageIndex + 1 > unlockedStage && currentStageIndex + 1 < STAGES.length) {
+                unlockedStage = currentStageIndex + 1;
+                localStorage.setItem('ckg_unlocked_stage', String(unlockedStage));
+            }
+
             if (rank === 1) {
                 playSound('win');
                 spawnConfetti(new THREE.Vector3(playerState.x, 1, playerState.z), 40);
@@ -1273,19 +1296,25 @@
                 playSound('flag');
                 icon.textContent = '🥈';
                 title.textContent = 'JUARA 2!';
-                sub.textContent = `Hebat! Anda finis di posisi Juara 2 pada ${STAGES[currentStageIndex].shortName}.`;
+                sub.textContent = `Hebat! Anda meraih Juara 2 di ${STAGES[currentStageIndex].shortName}. Stage berikutnya telah terbuka!`;
             } else if (rank === 3) {
-                playSound('flag');
+                playSound('hit');
                 icon.textContent = '🥉';
-                title.textContent = 'JUARA 3!';
-                sub.textContent = `Mantap! Anda meraih Juara 3 pada ${STAGES[currentStageIndex].shortName}.`;
+                title.textContent = 'JUARA 3 (BELUM LOLOS)';
+                sub.textContent = 'Anda finis Juara 3. Raih minimal Juara 2 untuk membuka Stage berikutnya!';
             } else {
                 playSound('hit');
                 icon.textContent = '🏥';
-                title.textContent = 'PERINGKAT 4';
-                sub.textContent = 'Tetap semangat! Kumpulkan Bendera CKG & gunakan Turbo untuk merebut posisi Juara!';
+                title.textContent = 'PERINGKAT 4 (KALAH)';
+                sub.textContent = 'Anda finis di posisi ke-4. Raih minimal Juara 2 untuk membuka Stage berikutnya!';
             }
-            nextBtn.textContent = currentStageIndex === STAGES.length - 1 ? '🔁 Main Dari Awal' : 'Lanjut Stage ➡️';
+
+            if (passed) {
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = currentStageIndex === STAGES.length - 1 ? '🔁 Main Dari Awal' : 'Lanjut Stage ➡️';
+            } else {
+                nextBtn.classList.add('hidden');
+            }
         }
 
         // ==========================================
@@ -1426,8 +1455,7 @@
                     r.finished = true;
                     r.currentSpeed *= 0.92;
                 } else {
-                    const rubberBand = (playerState.z - r.z) * 0.04; // Sedikit penyesuaian agar balapan tetap seru
-                    const targetSpd = Math.max(11, r.baseSpeed + Math.max(-2.0, Math.min(2.2, rubberBand)));
+                    const targetSpd = Math.max(11, r.baseSpeed + Math.sin(totalTime * 1.5 + r.walkCycle) * 0.8);
                     r.currentSpeed += (targetSpd - r.currentSpeed) * 2.5 * dt;
                     r.z -= r.currentSpeed * dt;
 
