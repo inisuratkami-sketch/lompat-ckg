@@ -218,9 +218,6 @@
                 <h1 class="text-4xl sm:text-5xl font-extrabold text-slate-800 tracking-tight animate-float">
                     BALAP <span class="text-emerald-600">CKG</span>
                 </h1>
-                <p class="text-xs sm:text-sm font-bold text-amber-800 bg-amber-100 border border-amber-300 inline-block px-3.5 py-1 rounded-full mt-1.5">
-                    👨‍⚕️ Dibuat oleh: Nurdin.AMd.Kep.,SKM
-                </p>
             </div>
 
             <!-- 1. Pilih Karakter PNS -->
@@ -329,7 +326,7 @@
             </div>
 
             <div class="text-xs font-bold text-slate-500 mb-4">
-                Lomba Balap CKG Puskesmas Telagasari • Oleh: <span class="text-slate-800">Nurdin.AMd.Kep.,SKM</span>
+                Lomba Balap CKG Puskesmas Telagasari
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2.5">
@@ -1270,13 +1267,23 @@
                 playSound('win');
                 spawnConfetti(new THREE.Vector3(playerState.x, 1, playerState.z), 40);
                 icon.textContent = currentStageIndex === STAGES.length - 1 ? '👑' : '🏆';
-                title.textContent = currentStageIndex === STAGES.length - 1 ? 'JUARA UMUM BALAP CKG!' : 'JUARA 1!';
-                sub.textContent = 'Luar biasa! Anda melesat paling cepat menuju Garis Finish Puskesmas Telagasari.';
-            } else {
+                title.textContent = currentStageIndex === STAGES.length - 1 ? 'JUARA 1 GRAND FINAL!' : 'JUARA 1!';
+                sub.textContent = `Luar biasa! Anda meraih Juara 1 di ${STAGES[currentStageIndex].shortName} Puskesmas Telagasari.`;
+            } else if (rank === 2) {
                 playSound('flag');
-                icon.textContent = rank === 2 ? '🥈' : rank === 3 ? '🥉' : '🏥';
-                title.textContent = `FINIS PERINGKAT #${rank}`;
-                sub.textContent = 'Mantap! Kumpulkan lebih banyak Bendera CKG & gunakan Turbo untuk Juara 1.';
+                icon.textContent = '🥈';
+                title.textContent = 'JUARA 2!';
+                sub.textContent = `Hebat! Anda finis di posisi Juara 2 pada ${STAGES[currentStageIndex].shortName}.`;
+            } else if (rank === 3) {
+                playSound('flag');
+                icon.textContent = '🥉';
+                title.textContent = 'JUARA 3!';
+                sub.textContent = `Mantap! Anda meraih Juara 3 pada ${STAGES[currentStageIndex].shortName}.`;
+            } else {
+                playSound('hit');
+                icon.textContent = '🏥';
+                title.textContent = 'PERINGKAT 4';
+                sub.textContent = 'Tetap semangat! Kumpulkan Bendera CKG & gunakan Turbo untuk merebut posisi Juara!';
             }
             nextBtn.textContent = currentStageIndex === STAGES.length - 1 ? '🔁 Main Dari Awal' : 'Lanjut Stage ➡️';
         }
@@ -1438,7 +1445,7 @@
             // 4. Hitung Peringkat & Update HUD
             let rank = 1;
             rivals.forEach(r => {
-                if (r.z < playerState.z) rank++;
+                if (r.finished || r.z < playerState.z) rank++;
             });
 
             const progressPct = Math.min(100, Math.max(0, Math.round((-playerState.z / currentTrack.length) * 100)));
